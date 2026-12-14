@@ -1,0 +1,46 @@
+
+pipeline {
+    agent {
+        label 'demo-agent'
+    }
+
+    stages {
+        stage('Verify Agent') {
+            steps {
+                bat 'whoami'
+                bat 'docker --version'
+                bat '"C:\\Tools\\Trivy\\trivy.exe" --version'
+            }
+        }
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                bat 'docker build -t devops-security-lab:%BUILD_NUMBER% .'
+            }
+        }
+
+        stage('Trivy Security Report') {
+            steps {
+                bat '"C:\\Tools\\Trivy\\trivy.exe" image --scanners vuln,secret,misconfig --format json --output trivy-image-report.json devops-security-lab:%BUILD_NUMBER%'
+            }
+        }
+
+        stage('Security Gate') {
+            steps {
+                bat '"C:\\Tools\\Trivy\\trivy.exe" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 devops-security-lab:%BUILD_NUMBER%'
+            }
+        }
+
+        stage('Archive Security Report') {
+            steps {
+                archiveArtifacts artifacts: 'trivy-image-report.json', fingerprint: true
+            }
+        }
+    }
+}
